@@ -1,0 +1,5 @@
+{
+  "cluster": "demo-pg",
+  "wal_segment_size": 1048576,
+  "note": "1 MiB segments keep the demo small; production is usually 16 MiB"
+}

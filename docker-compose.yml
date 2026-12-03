@@ -1,0 +1,24 @@
+services:
+  # One-shot: generate the demo dataset (catalog + two WAL archives) into the
+  # shared volume. Replace with a bind mount of real production data.
+  init-data:
+    build: .
+    command: ["python", "-I", "scripts/gen_demo_data.py", "/data"]
+    volumes:
+      - waldata:/data
+    restart: "no"
+
+  api:
+    build: .
+    depends_on:
+      init-data:
+        condition: service_completed_successfully
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - waldata:/data:ro
+    ports:
+      - "8080:8000"
+
+volumes:
+  waldata:

@@ -1,0 +1,22 @@
+{
+  "timelines": [
+    {
+      "timeline": 1,
+      "parent": null,
+      "fork_lsn": null,
+      "reason": "original primary"
+    },
+    {
+      "timeline": 2,
+      "parent": 1,
+      "fork_lsn": "0/500A00",
+      "reason": "promoted after primary failure"
+    },
+    {
+      "timeline": 3,
+      "parent": 2,
+      "fork_lsn": "0/A00800",
+      "reason": "promoted during datacenter switchover"
+    }
+  ]
+}
