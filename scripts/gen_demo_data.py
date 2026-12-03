@@ -5,8 +5,11 @@ Scenario (1 MiB WAL segments to keep the demo small; the verifier handles any
 legal segment size):
 
     timeline 1 (root)
-      └─ timeline 2  forked at 0/500A00  (mid-segment promotion)
-            └─ timeline 3  forked at 0/A00800 (mid-segment promotion)
+      ├─ timeline 2  forked at 0/500A00  (mid-segment promotion)
+      │     └─ timeline 3  forked at 0/A00800 (mid-segment promotion)
+      └─ timeline 4  forked at 0/600000 (split-brain side branch, no WAL
+                     archived) — used by the commit-reconciliation demo to
+                     show side-branch orders handed to the business side
 
   * verified base backups on timelines 1 and 2, one UNverified backup on 3
   * two local archives (archive_a, archive_b) with overlapping coverage
@@ -42,6 +45,7 @@ TLI3_SEGS = [(3, 0xA00000, 0xB00000), (3, 0xB00000, 0xC00000)]
 
 FORK_1_2 = 0x500A00
 FORK_2_3 = 0xA00800
+FORK_1_4 = 0x600000  # split-brain side branch; no WAL for TLI4 is archived
 
 # Which archive holds which segment; seg 7 of TLI2 is corrupt in archive_a.
 ARCHIVE_A = (
@@ -120,6 +124,8 @@ def main() -> None:
              "reason": "promoted after primary failure"},
             {"timeline": 3, "parent": 2, "fork_lsn": fmt(FORK_2_3),
              "reason": "promoted during datacenter switchover"},
+            {"timeline": 4, "parent": 1, "fork_lsn": fmt(FORK_1_4),
+             "reason": "split-brain side branch after primary failure"},
         ]
     }, indent=2) + "\n", encoding="utf-8")
 

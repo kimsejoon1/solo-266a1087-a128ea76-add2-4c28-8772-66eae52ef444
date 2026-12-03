@@ -15,10 +15,18 @@ services:
         condition: service_completed_successfully
     environment:
       DATA_DIR: /data
+      # Durable reconciliation state (receipts, rounds, progress). Kept in a
+      # separate writable volume so it survives container restarts; the catalog
+      # volume stays mounted read-only.
+      STATE_DIR: /state
     volumes:
       - waldata:/data:ro
+      # named volume: survives `docker compose restart`/`up`; remove explicitly
+      # with `docker compose down -v` to reset the reconciliation state.
+      - reconcile-state:/state
     ports:
       - "8080:8000"
 
 volumes:
   waldata:
+  reconcile-state:

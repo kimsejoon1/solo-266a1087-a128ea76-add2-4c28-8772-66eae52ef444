@@ -3,3 +3,5 @@ __pycache__/
 .pytest_cache/
 # demo dataset is regenerable: python3 -I scripts/gen_demo_data.py data
 /data/
+# durable reconciliation state (receipts, rounds, progress)
+/state/

@@ -1,4 +1,4 @@
-"""FastAPI surface for the WAL recovery coverage verifier."""
+"""FastAPI surface for the WAL recovery coverage verifier and commit reconciliation."""
 
 from __future__ import annotations
 
@@ -12,9 +12,12 @@ from pydantic import BaseModel, Field, field_validator
 from . import __version__
 from .catalog import Catalog, CatalogError, load_catalog
 from .pgwal import LSNError, format_lsn, parse_lsn
+from .reconcile import ReconcileError, ReconcileStore
+from .reconcile_api import router as reconcile_router
 from .verifier import UnknownTimeline, VerifyResult, verify
 
 DEFAULT_DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+DEFAULT_STATE_DIR = Path(__file__).resolve().parent.parent / "state"
 
 
 # --------------------------------------------------------------------------
@@ -116,6 +119,14 @@ def _data_dir() -> Path:
     return Path(os.environ.get("DATA_DIR", DEFAULT_DATA_DIR))
 
 
+def _state_file() -> Path:
+    return Path(os.environ.get("STATE_FILE", Path(_state_dir()) / "reconcile-state.json"))
+
+
+def _state_dir() -> Path:
+    return Path(os.environ.get("STATE_DIR", DEFAULT_STATE_DIR))
+
+
 def _get_catalog(request: Request) -> Catalog:
     catalog = getattr(request.app.state, "catalog", None)
     if catalog is None:
@@ -131,6 +142,13 @@ async def lifespan(app: FastAPI):
     except CatalogError as exc:
         app.state.catalog = None
         app.state.catalog_error = str(exc)
+    # Receipts, rounds and progress survive restarts via the durable state file.
+    try:
+        app.state.store = ReconcileStore(_state_file())
+        app.state.state_error = None
+    except ReconcileError as exc:
+        app.state.store = None
+        app.state.state_error = str(exc)
     yield
 
 
@@ -139,9 +157,10 @@ app = FastAPI(
     version=__version__,
     description="Checks how far verified base backups + the two local WAL "
                 "archives can replay PostgreSQL along a target timeline's "
-                "fork history.",
+                "fork history, and reconciles confirmed commits across forks.",
     lifespan=lifespan,
 )
+app.include_router(reconcile_router)
 
 
 # --------------------------------------------------------------------------
@@ -150,8 +169,14 @@ app = FastAPI(
 
 @app.get("/healthz")
 def healthz(request: Request) -> dict:
-    err = getattr(request.app.state, "catalog_error", None)
-    return {"status": "degraded" if err else "ok", "catalog_error": err}
+    cat_err = getattr(request.app.state, "catalog_error", None)
+    state_err = getattr(request.app.state, "state_error", None)
+    degraded = bool(cat_err or state_err)
+    return {
+        "status": "degraded" if degraded else "ok",
+        "catalog_error": cat_err,
+        "state_error": state_err,
+    }
 
 
 @app.post("/v1/reload")
